@@ -7,23 +7,25 @@ import {
   Sparkles,
   AlertCircle,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import type {
+  AuditApiError,
+  AuditPhase2ApiSuccess,
+} from "@/types/audit";
 
-interface SubmittedAuditInput {
-  url: string;
-  targetKeyword: string;
-}
+type FetchResultData = AuditPhase2ApiSuccess["data"];
 
 export function AuditUrlForm() {
   const [url, setUrl] = useState("");
   const [targetKeyword, setTargetKeyword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [submittedData, setSubmittedData] = useState<SubmittedAuditInput | null>(
-    null
-  );
+  const [result, setResult] = useState<FetchResultData | null>(null);
 
   function validateBasicUrl(rawUrl: string): string | null {
     const trimmed = rawUrl.trim();
@@ -42,10 +44,10 @@ export function AuditUrlForm() {
     }
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setSubmittedData(null);
+    setResult(null);
 
     const validationError = validateBasicUrl(url);
     if (validationError) {
@@ -53,11 +55,35 @@ export function AuditUrlForm() {
       return;
     }
 
-    // In Phase 2, this payload will be sent to our server-side fetcher
-    setSubmittedData({
-      url: url.trim(),
-      targetKeyword: targetKeyword.trim(),
-    });
+    setIsLoading(true);
+    try {
+      const response = await fetch("/api/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: url.trim(),
+          targetKeyword: targetKeyword.trim(),
+        }),
+      });
+
+      const payload = (await response.json()) as
+        | AuditPhase2ApiSuccess
+        | AuditApiError;
+
+      if (!response.ok || !payload.success) {
+        const message = !payload.success
+          ? payload.error.message
+          : "Failed to fetch the target webpage.";
+        setError(message);
+        return;
+      }
+
+      setResult(payload.data);
+    } catch {
+      setError("Network error while contacting the audit server.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -80,14 +106,24 @@ export function AuditUrlForm() {
                   placeholder="https://example.com/seo-guide"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
+                  disabled={isLoading}
                   className="pl-9"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? "url-error" : undefined}
                 />
               </div>
-              <Button type="submit" className="sm:w-auto">
-                <Search className="mr-2 h-4 w-4" />
-                Run Audit
+              <Button type="submit" disabled={isLoading} className="sm:w-auto">
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Fetching...
+                  </>
+                ) : (
+                  <>
+                    <Search className="mr-2 h-4 w-4" />
+                    Run Audit
+                  </>
+                )}
               </Button>
             </div>
           </div>
@@ -110,6 +146,7 @@ export function AuditUrlForm() {
                 placeholder="e.g. best laptop for programming"
                 value={targetKeyword}
                 onChange={(e) => setTargetKeyword(e.target.value)}
+                disabled={isLoading}
                 className="pl-9"
               />
             </div>
@@ -126,27 +163,46 @@ export function AuditUrlForm() {
             </div>
           )}
 
-          {submittedData && (
-            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
-              <div className="flex items-center gap-2 font-medium">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>Valid input (Phase 1 Foundation Check)</span>
+          {result && (
+            <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>HTML Retrieved Successfully (Phase 2)</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant="secondary">HTTP {result.statusCode}</Badge>
+                  <Badge variant="secondary">
+                    {(result.byteLength / 1024).toFixed(1)} KB
+                  </Badge>
+                  <Badge variant="secondary">{result.fetchDurationMs} ms</Badge>
+                  <Badge variant="secondary">
+                    {result.redirectCount} redirects
+                  </Badge>
+                </div>
               </div>
-              <p className="mt-1 text-xs opacity-90">
-                URL ready for server-side fetching in Phase 2:{" "}
-                <code className="font-mono font-semibold">
-                  {submittedData.url}
-                </code>
-                {submittedData.targetKeyword && (
-                  <>
-                    {" "}
-                    | Keyword:{" "}
-                    <code className="font-mono font-semibold">
-                      {submittedData.targetKeyword}
-                    </code>
-                  </>
-                )}
-              </p>
+
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <p>
+                  <span className="font-medium text-foreground">Final URL:</span>{" "}
+                  <code className="break-all font-mono">{result.finalUrl}</code>
+                </p>
+                <p>
+                  <span className="font-medium text-foreground">
+                    Content-Type:
+                  </span>{" "}
+                  <code className="font-mono">{result.contentType}</code>
+                </p>
+              </div>
+
+              <div>
+                <p className="mb-1 text-xs font-medium text-foreground">
+                  Raw HTML Preview (first 400 chars):
+                </p>
+                <pre className="max-h-36 overflow-x-auto rounded border bg-background/80 p-2 font-mono text-xs text-muted-foreground">
+                  {result.htmlPreview}
+                </pre>
+              </div>
             </div>
           )}
         </form>
