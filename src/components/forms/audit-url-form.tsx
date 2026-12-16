@@ -15,17 +15,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type {
   AuditApiError,
-  AuditPhase2ApiSuccess,
+  AuditPhase3ApiSuccess,
 } from "@/types/audit";
 
-type FetchResultData = AuditPhase2ApiSuccess["data"];
+type AuditPreviewData = AuditPhase3ApiSuccess["data"];
 
 export function AuditUrlForm() {
   const [url, setUrl] = useState("");
   const [targetKeyword, setTargetKeyword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<FetchResultData | null>(null);
+  const [result, setResult] = useState<AuditPreviewData | null>(null);
 
   function validateBasicUrl(rawUrl: string): string | null {
     const trimmed = rawUrl.trim();
@@ -67,13 +67,13 @@ export function AuditUrlForm() {
       });
 
       const payload = (await response.json()) as
-        | AuditPhase2ApiSuccess
+        | AuditPhase3ApiSuccess
         | AuditApiError;
 
       if (!response.ok || !payload.success) {
         const message = !payload.success
           ? payload.error.message
-          : "Failed to fetch the target webpage.";
+          : "Failed to audit the target webpage.";
         setError(message);
         return;
       }
@@ -116,7 +116,7 @@ export function AuditUrlForm() {
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Fetching...
+                    Parsing...
                   </>
                 ) : (
                   <>
@@ -164,11 +164,11 @@ export function AuditUrlForm() {
           )}
 
           {result && (
-            <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+            <div className="space-y-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>HTML Retrieved Successfully (Phase 2)</span>
+                  <span>DOM Signals Extracted (Phase 3)</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant="secondary">HTTP {result.statusCode}</Badge>
@@ -182,27 +182,82 @@ export function AuditUrlForm() {
                 </div>
               </div>
 
-              <div className="space-y-1 text-xs text-muted-foreground">
-                <p>
-                  <span className="font-medium text-foreground">Final URL:</span>{" "}
-                  <code className="break-all font-mono">{result.finalUrl}</code>
-                </p>
-                <p>
-                  <span className="font-medium text-foreground">
-                    Content-Type:
-                  </span>{" "}
-                  <code className="font-mono">{result.contentType}</code>
-                </p>
+              <div className="grid gap-3 rounded-md border bg-background/80 p-3 text-xs sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <p>
+                    <span className="font-semibold">Title:</span>{" "}
+                    {result.parsedSummary.title ?? (
+                      <span className="italic text-muted-foreground">Missing</span>
+                    )}
+                  </p>
+                  <p>
+                    <span className="font-semibold">Meta Description:</span>{" "}
+                    {result.parsedSummary.metaDescription ?? (
+                      <span className="italic text-muted-foreground">Missing</span>
+                    )}
+                  </p>
+                  <p>
+                    <span className="font-semibold">Canonical:</span>{" "}
+                    <span className="break-all font-mono">
+                      {result.parsedSummary.canonicalUrl ?? "None"}
+                    </span>
+                  </p>
+                  <p>
+                    <span className="font-semibold">Language:</span>{" "}
+                    {result.parsedSummary.htmlLang ?? "Not declared"}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p>
+                    <span className="font-semibold">Headings:</span> H1 (
+                    {result.parsedSummary.headingsCount.h1}), H2 (
+                    {result.parsedSummary.headingsCount.h2}), H3 (
+                    {result.parsedSummary.headingsCount.h3})
+                  </p>
+                  <p>
+                    <span className="font-semibold">Content:</span> ~
+                    {result.parsedSummary.approximateWordCount} words across{" "}
+                    {result.parsedSummary.paragraphCount} paragraphs
+                  </p>
+                  <p>
+                    <span className="font-semibold">Images:</span>{" "}
+                    {result.parsedSummary.imagesTotal} total (
+                    {result.parsedSummary.imagesWithoutAlt} missing alt,{" "}
+                    {result.parsedSummary.imagesWithEmptyAlt} empty alt)
+                  </p>
+                  <p>
+                    <span className="font-semibold">Links:</span>{" "}
+                    {result.parsedSummary.internalLinksCount} internal,{" "}
+                    {result.parsedSummary.externalLinksCount} external
+                  </p>
+                  <p>
+                    <span className="font-semibold">Social &amp; Schema:</span>{" "}
+                    OG ({result.parsedSummary.hasOpenGraph ? "Yes" : "No"}),
+                    Twitter ({result.parsedSummary.hasTwitterCard ? "Yes" : "No"}),
+                    JSON-LD ({result.parsedSummary.jsonLdCount})
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <p className="mb-1 text-xs font-medium text-foreground">
-                  Raw HTML Preview (first 400 chars):
-                </p>
-                <pre className="max-h-36 overflow-x-auto rounded border bg-background/80 p-2 font-mono text-xs text-muted-foreground">
-                  {result.htmlPreview}
-                </pre>
-              </div>
+              {result.parsedSummary.headingsSample.length > 0 && (
+                <div className="rounded-md border bg-background/80 p-3 text-xs">
+                  <p className="mb-1.5 font-semibold">
+                    Heading Outline Preview (first{" "}
+                    {result.parsedSummary.headingsSample.length}):
+                  </p>
+                  <ul className="space-y-1 font-mono text-muted-foreground">
+                    {result.parsedSummary.headingsSample.map((h, index) => (
+                      <li key={`${h.tag}-${index}`}>
+                        <span className="font-semibold uppercase text-foreground">
+                          [{h.tag}]
+                        </span>{" "}
+                        {h.text || "(empty heading)"}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
         </form>

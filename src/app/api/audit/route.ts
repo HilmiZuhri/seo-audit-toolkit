@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { auditRequestSchema } from "@/schemas/audit";
 import { fetchPage, FetchPageError } from "@/lib/fetch-page";
-import type { AuditApiError, AuditPhase2ApiSuccess } from "@/types/audit";
+import { parseHtml } from "@/lib/parser";
+import type {
+  AuditApiError,
+  AuditPhase3ApiSuccess,
+  AuditPhase3Summary,
+  HeadingTag,
+  ParsedPageData,
+} from "@/types/audit";
 
 function mapFetchErrorToHttpStatus(error: FetchPageError): number {
   switch (error.code) {
@@ -20,6 +27,64 @@ function mapFetchErrorToHttpStatus(error: FetchPageError): number {
   }
 }
 
+function buildPhase3Summary(parsed: ParsedPageData): AuditPhase3Summary {
+  const headingsCount: Record<HeadingTag, number> = {
+    h1: 0,
+    h2: 0,
+    h3: 0,
+    h4: 0,
+    h5: 0,
+    h6: 0,
+  };
+
+  for (const heading of parsed.headings) {
+    headingsCount[heading.tag] += 1;
+  }
+
+  const imagesWithoutAlt = parsed.images.filter(
+    (img) => !img.hasAltAttribute
+  ).length;
+  const imagesWithEmptyAlt = parsed.images.filter(
+    (img) => img.hasAltAttribute && (img.alt === null || img.alt.length === 0)
+  ).length;
+
+  const internalLinksCount = parsed.links.filter(
+    (link) => link.type === "internal"
+  ).length;
+  const externalLinksCount = parsed.links.filter(
+    (link) => link.type === "external"
+  ).length;
+
+  const approximateWordCount = parsed.content.bodyText
+    ? parsed.content.bodyText.split(/\s+/).filter(Boolean).length
+    : 0;
+
+  return {
+    title: parsed.title,
+    metaDescription: parsed.metaDescription,
+    htmlLang: parsed.htmlLang,
+    canonicalUrl: parsed.canonicalUrl,
+    robotsMeta: parsed.robotsMeta,
+    viewport: parsed.viewport,
+    jsonLdCount: parsed.jsonLdCount,
+    hasOpenGraph: Boolean(
+      parsed.openGraph.title || parsed.openGraph.description || parsed.openGraph.image
+    ),
+    hasTwitterCard: Boolean(
+      parsed.twitterCard.card || parsed.twitterCard.title
+    ),
+    headingsCount,
+    headingsSample: parsed.headings.slice(0, 8),
+    imagesTotal: parsed.images.length,
+    imagesWithoutAlt,
+    imagesWithEmptyAlt,
+    internalLinksCount,
+    externalLinksCount,
+    paragraphCount: parsed.content.paragraphs.length,
+    approximateWordCount,
+  };
+}
+
 export async function POST(request: Request) {
   let rawBody: unknown;
   try {
@@ -35,9 +100,9 @@ export async function POST(request: Request) {
     return NextResponse.json(errorResponse, { status: 400 });
   }
 
-  const parsed = auditRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0];
+  const parsedInput = auditRequestSchema.safeParse(rawBody);
+  if (!parsedInput.success) {
+    const firstIssue = parsedInput.error.issues[0];
     const errorResponse: AuditApiError = {
       success: false,
       error: {
@@ -48,12 +113,13 @@ export async function POST(request: Request) {
     return NextResponse.json(errorResponse, { status: 400 });
   }
 
-  const { url, targetKeyword } = parsed.data;
+  const { url, targetKeyword } = parsedInput.data;
 
   try {
     const fetched = await fetchPage(url);
+    const parsedPage = parseHtml(fetched.html, fetched.finalUrl);
 
-    const successResponse: AuditPhase2ApiSuccess = {
+    const successResponse: AuditPhase3ApiSuccess = {
       success: true,
       data: {
         requestedUrl: fetched.requestedUrl,
@@ -64,7 +130,7 @@ export async function POST(request: Request) {
         redirectCount: fetched.redirectCount,
         fetchDurationMs: fetched.fetchDurationMs,
         byteLength: fetched.byteLength,
-        htmlPreview: fetched.html.slice(0, 400),
+        parsedSummary: buildPhase3Summary(parsedPage),
       },
     };
 
@@ -87,7 +153,7 @@ export async function POST(request: Request) {
       success: false,
       error: {
         code: "INTERNAL_ERROR",
-        message: "An unexpected server error occurred while fetching the page.",
+        message: "An unexpected server error occurred while auditing the page.",
       },
     };
     return NextResponse.json(unexpectedError, { status: 500 });
