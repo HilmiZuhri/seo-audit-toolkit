@@ -2,13 +2,8 @@ import { NextResponse } from "next/server";
 import { auditRequestSchema } from "@/schemas/audit";
 import { fetchPage, FetchPageError } from "@/lib/fetch-page";
 import { parseHtml } from "@/lib/parser";
-import type {
-  AuditApiError,
-  AuditPhase3ApiSuccess,
-  AuditPhase3Summary,
-  HeadingTag,
-  ParsedPageData,
-} from "@/types/audit";
+import { runAuditAnalyzers } from "@/analyzers";
+import type { AuditApiError, AuditPhase4ApiSuccess } from "@/types/audit";
 
 function mapFetchErrorToHttpStatus(error: FetchPageError): number {
   switch (error.code) {
@@ -25,64 +20,6 @@ function mapFetchErrorToHttpStatus(error: FetchPageError): number {
     default:
       return 502;
   }
-}
-
-function buildPhase3Summary(parsed: ParsedPageData): AuditPhase3Summary {
-  const headingsCount: Record<HeadingTag, number> = {
-    h1: 0,
-    h2: 0,
-    h3: 0,
-    h4: 0,
-    h5: 0,
-    h6: 0,
-  };
-
-  for (const heading of parsed.headings) {
-    headingsCount[heading.tag] += 1;
-  }
-
-  const imagesWithoutAlt = parsed.images.filter(
-    (img) => !img.hasAltAttribute
-  ).length;
-  const imagesWithEmptyAlt = parsed.images.filter(
-    (img) => img.hasAltAttribute && (img.alt === null || img.alt.length === 0)
-  ).length;
-
-  const internalLinksCount = parsed.links.filter(
-    (link) => link.type === "internal"
-  ).length;
-  const externalLinksCount = parsed.links.filter(
-    (link) => link.type === "external"
-  ).length;
-
-  const approximateWordCount = parsed.content.bodyText
-    ? parsed.content.bodyText.split(/\s+/).filter(Boolean).length
-    : 0;
-
-  return {
-    title: parsed.title,
-    metaDescription: parsed.metaDescription,
-    htmlLang: parsed.htmlLang,
-    canonicalUrl: parsed.canonicalUrl,
-    robotsMeta: parsed.robotsMeta,
-    viewport: parsed.viewport,
-    jsonLdCount: parsed.jsonLdCount,
-    hasOpenGraph: Boolean(
-      parsed.openGraph.title || parsed.openGraph.description || parsed.openGraph.image
-    ),
-    hasTwitterCard: Boolean(
-      parsed.twitterCard.card || parsed.twitterCard.title
-    ),
-    headingsCount,
-    headingsSample: parsed.headings.slice(0, 8),
-    imagesTotal: parsed.images.length,
-    imagesWithoutAlt,
-    imagesWithEmptyAlt,
-    internalLinksCount,
-    externalLinksCount,
-    paragraphCount: parsed.content.paragraphs.length,
-    approximateWordCount,
-  };
 }
 
 export async function POST(request: Request) {
@@ -118,19 +55,19 @@ export async function POST(request: Request) {
   try {
     const fetched = await fetchPage(url);
     const parsedPage = parseHtml(fetched.html, fetched.finalUrl);
+    const analysis = runAuditAnalyzers(parsedPage, targetKeyword);
 
-    const successResponse: AuditPhase3ApiSuccess = {
+    const successResponse: AuditPhase4ApiSuccess = {
       success: true,
       data: {
         requestedUrl: fetched.requestedUrl,
         finalUrl: fetched.finalUrl,
         targetKeyword,
         statusCode: fetched.statusCode,
-        contentType: fetched.contentType,
         redirectCount: fetched.redirectCount,
         fetchDurationMs: fetched.fetchDurationMs,
         byteLength: fetched.byteLength,
-        parsedSummary: buildPhase3Summary(parsedPage),
+        analysis,
       },
     };
 

@@ -15,17 +15,27 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type {
   AuditApiError,
-  AuditPhase3ApiSuccess,
+  AuditPhase4ApiSuccess,
+  FindingSeverity,
 } from "@/types/audit";
 
-type AuditPreviewData = AuditPhase3ApiSuccess["data"];
+type AuditData = AuditPhase4ApiSuccess["data"];
+
+const SEVERITY_BADGE_STYLES: Record<FindingSeverity, string> = {
+  critical: "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30",
+  warning:
+    "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
+  notice:
+    "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
+  pass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+};
 
 export function AuditUrlForm() {
   const [url, setUrl] = useState("");
   const [targetKeyword, setTargetKeyword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<AuditPreviewData | null>(null);
+  const [result, setResult] = useState<AuditData | null>(null);
 
   function validateBasicUrl(rawUrl: string): string | null {
     const trimmed = rawUrl.trim();
@@ -67,7 +77,7 @@ export function AuditUrlForm() {
       });
 
       const payload = (await response.json()) as
-        | AuditPhase3ApiSuccess
+        | AuditPhase4ApiSuccess
         | AuditApiError;
 
       if (!response.ok || !payload.success) {
@@ -116,7 +126,7 @@ export function AuditUrlForm() {
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Parsing...
+                    Analyzing...
                   </>
                 ) : (
                   <>
@@ -164,100 +174,64 @@ export function AuditUrlForm() {
           )}
 
           {result && (
-            <div className="space-y-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+            <div className="space-y-4 rounded-md border bg-muted/30 p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>DOM Signals Extracted (Phase 3)</span>
+                <div className="flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  <span>Analyzer Engine Complete (Phase 4)</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge variant="secondary">HTTP {result.statusCode}</Badge>
-                  <Badge variant="secondary">
-                    {(result.byteLength / 1024).toFixed(1)} KB
+                  <Badge variant="outline" className={SEVERITY_BADGE_STYLES.critical}>
+                    Critical: {result.analysis.countsBySeverity.critical}
                   </Badge>
-                  <Badge variant="secondary">{result.fetchDurationMs} ms</Badge>
-                  <Badge variant="secondary">
-                    {result.redirectCount} redirects
+                  <Badge variant="outline" className={SEVERITY_BADGE_STYLES.warning}>
+                    Warning: {result.analysis.countsBySeverity.warning}
+                  </Badge>
+                  <Badge variant="outline" className={SEVERITY_BADGE_STYLES.notice}>
+                    Notice: {result.analysis.countsBySeverity.notice}
+                  </Badge>
+                  <Badge variant="outline" className={SEVERITY_BADGE_STYLES.pass}>
+                    Pass: {result.analysis.countsBySeverity.pass}
                   </Badge>
                 </div>
               </div>
 
-              <div className="grid gap-3 rounded-md border bg-background/80 p-3 text-xs sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <p>
-                    <span className="font-semibold">Title:</span>{" "}
-                    {result.parsedSummary.title ?? (
-                      <span className="italic text-muted-foreground">Missing</span>
-                    )}
-                  </p>
-                  <p>
-                    <span className="font-semibold">Meta Description:</span>{" "}
-                    {result.parsedSummary.metaDescription ?? (
-                      <span className="italic text-muted-foreground">Missing</span>
-                    )}
-                  </p>
-                  <p>
-                    <span className="font-semibold">Canonical:</span>{" "}
-                    <span className="break-all font-mono">
-                      {result.parsedSummary.canonicalUrl ?? "None"}
-                    </span>
-                  </p>
-                  <p>
-                    <span className="font-semibold">Language:</span>{" "}
-                    {result.parsedSummary.htmlLang ?? "Not declared"}
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <p>
-                    <span className="font-semibold">Headings:</span> H1 (
-                    {result.parsedSummary.headingsCount.h1}), H2 (
-                    {result.parsedSummary.headingsCount.h2}), H3 (
-                    {result.parsedSummary.headingsCount.h3})
-                  </p>
-                  <p>
-                    <span className="font-semibold">Content:</span> ~
-                    {result.parsedSummary.approximateWordCount} words across{" "}
-                    {result.parsedSummary.paragraphCount} paragraphs
-                  </p>
-                  <p>
-                    <span className="font-semibold">Images:</span>{" "}
-                    {result.parsedSummary.imagesTotal} total (
-                    {result.parsedSummary.imagesWithoutAlt} missing alt,{" "}
-                    {result.parsedSummary.imagesWithEmptyAlt} empty alt)
-                  </p>
-                  <p>
-                    <span className="font-semibold">Links:</span>{" "}
-                    {result.parsedSummary.internalLinksCount} internal,{" "}
-                    {result.parsedSummary.externalLinksCount} external
-                  </p>
-                  <p>
-                    <span className="font-semibold">Social &amp; Schema:</span>{" "}
-                    OG ({result.parsedSummary.hasOpenGraph ? "Yes" : "No"}),
-                    Twitter ({result.parsedSummary.hasTwitterCard ? "Yes" : "No"}),
-                    JSON-LD ({result.parsedSummary.jsonLdCount})
-                  </p>
-                </div>
+              <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+                {result.analysis.findings.map((finding) => (
+                  <div
+                    key={finding.id}
+                    className="rounded-md border bg-background p-3 text-xs space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        {finding.title}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="secondary" className="uppercase text-[10px]">
+                          {finding.category.replace("_", " ")}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={`uppercase text-[10px] ${SEVERITY_BADGE_STYLES[finding.severity]}`}
+                        >
+                          {finding.severity}
+                        </Badge>
+                      </div>
+                    </div>
+                    <p className="text-muted-foreground">{finding.description}</p>
+                    <p className="text-muted-foreground">
+                      <span className="font-medium text-foreground">Evidence:</span>{" "}
+                      {finding.evidence}
+                    </p>
+                    <p className="text-muted-foreground">
+                      <span className="font-medium text-foreground">
+                        Recommendation:
+                      </span>{" "}
+                      {finding.recommendation}
+                    </p>
+                  </div>
+                ))}
               </div>
-
-              {result.parsedSummary.headingsSample.length > 0 && (
-                <div className="rounded-md border bg-background/80 p-3 text-xs">
-                  <p className="mb-1.5 font-semibold">
-                    Heading Outline Preview (first{" "}
-                    {result.parsedSummary.headingsSample.length}):
-                  </p>
-                  <ul className="space-y-1 font-mono text-muted-foreground">
-                    {result.parsedSummary.headingsSample.map((h, index) => (
-                      <li key={`${h.tag}-${index}`}>
-                        <span className="font-semibold uppercase text-foreground">
-                          [{h.tag}]
-                        </span>{" "}
-                        {h.text || "(empty heading)"}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
           )}
         </form>

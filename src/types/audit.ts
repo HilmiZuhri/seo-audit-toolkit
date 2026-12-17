@@ -86,39 +86,148 @@ export interface ParsedPageData {
   };
 }
 
-export interface AuditPhase3Summary {
-  title: string | null;
-  metaDescription: string | null;
-  htmlLang: string | null;
-  canonicalUrl: string | null;
-  robotsMeta: string | null;
-  viewport: string | null;
-  jsonLdCount: number;
-  hasOpenGraph: boolean;
-  hasTwitterCard: boolean;
-  headingsCount: Record<HeadingTag, number>;
-  headingsSample: ParsedHeading[];
-  imagesTotal: number;
-  imagesWithoutAlt: number;
-  imagesWithEmptyAlt: number;
-  internalLinksCount: number;
-  externalLinksCount: number;
-  paragraphCount: number;
-  approximateWordCount: number;
+// --- Phase 4: Analyzer & Findings Types ---
+
+export type AuditCategory =
+  | "on_page"
+  | "content"
+  | "technical"
+  | "images"
+  | "links";
+
+export type FindingSeverity = "critical" | "warning" | "notice" | "pass";
+
+export interface AuditFinding {
+  id: string;
+  category: AuditCategory;
+  type: string;
+  severity: FindingSeverity;
+  title: string;
+  description: string;
+  evidence: string;
+  impact: string;
+  recommendation: string;
 }
 
-export interface AuditPhase3ApiSuccess {
+export interface TitleFacts {
+  exists: boolean;
+  value: string | null;
+  length: number;
+  hasTargetKeyword: boolean | null;
+}
+
+export interface MetaFacts {
+  exists: boolean;
+  value: string | null;
+  length: number;
+  hasTargetKeyword: boolean | null;
+}
+
+export interface HeadingsFacts {
+  totalHeadings: number;
+  counts: Record<HeadingTag, number>;
+  h1Texts: string[];
+  emptyHeadingsCount: number;
+  hierarchySkips: string[];
+}
+
+export interface ContentFacts {
+  wordCount: number;
+  paragraphCount: number;
+  sentenceCount: number;
+  avgSentenceLength: number;
+  avgParagraphLength: number;
+  textToHtmlRatioPercent: number;
+  topRepeatedWords: Array<{ word: string; count: number }>;
+}
+
+export interface KeywordFacts {
+  provided: boolean;
+  targetKeyword: string;
+  inUrl: boolean;
+  inTitle: boolean;
+  inMetaDescription: boolean;
+  inH1: boolean;
+  inH2: boolean;
+  inFirstParagraph: boolean;
+  inBody: boolean;
+  inImageAlt: boolean;
+  occurrencesInBody: number;
+  frequencyPercent: number;
+}
+
+export interface ImagesFacts {
+  totalImages: number;
+  withAlt: number;
+  missingAltAttribute: number;
+  emptyAltAttribute: number;
+  tooLongAlt: number;
+  missingDimensions: number;
+  lazyLoadedCount: number;
+}
+
+export interface LinksFacts {
+  totalLinks: number;
+  internalCount: number;
+  externalCount: number;
+  noFollowExternalCount: number;
+  emptyAnchorCount: number;
+  genericAnchorCount: number;
+}
+
+export interface UrlFacts {
+  finalUrl: string;
+  isHttps: boolean;
+  urlLength: number;
+  slug: string;
+  hasQueryParams: boolean;
+  hasUppercasePath: boolean;
+  hasMessyChars: boolean;
+  pathDepth: number;
+}
+
+export interface TechnicalFacts {
+  hasCanonical: boolean;
+  canonicalMatchesFinalUrl: boolean;
+  robotsMeta: string | null;
+  isNoIndex: boolean;
+  hasViewport: boolean;
+  hasHtmlLang: boolean;
+  hasOpenGraph: boolean;
+  hasTwitterCard: boolean;
+  jsonLdCount: number;
+  hasFavicon: boolean;
+}
+
+export interface AuditFactsBundle {
+  title: TitleFacts;
+  meta: MetaFacts;
+  headings: HeadingsFacts;
+  content: ContentFacts;
+  keywords: KeywordFacts;
+  images: ImagesFacts;
+  links: LinksFacts;
+  url: UrlFacts;
+  technical: TechnicalFacts;
+}
+
+export interface AuditAnalysisResult {
+  facts: AuditFactsBundle;
+  findings: AuditFinding[];
+  countsBySeverity: Record<FindingSeverity, number>;
+}
+
+export interface AuditPhase4ApiSuccess {
   success: true;
   data: {
     requestedUrl: string;
     finalUrl: string;
     targetKeyword: string;
     statusCode: number;
-    contentType: string;
     redirectCount: number;
     fetchDurationMs: number;
     byteLength: number;
-    parsedSummary: AuditPhase3Summary;
+    analysis: AuditAnalysisResult;
   };
 }
 
