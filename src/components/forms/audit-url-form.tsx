@@ -6,8 +6,8 @@ import {
   Search,
   Sparkles,
   AlertCircle,
-  CheckCircle2,
   Loader2,
+  Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,11 +15,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type {
   AuditApiError,
-  AuditPhase4ApiSuccess,
+  AuditApiSuccess,
+  AuditReportData,
   FindingSeverity,
 } from "@/types/audit";
-
-type AuditData = AuditPhase4ApiSuccess["data"];
 
 const SEVERITY_BADGE_STYLES: Record<FindingSeverity, string> = {
   critical: "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30",
@@ -30,12 +29,19 @@ const SEVERITY_BADGE_STYLES: Record<FindingSeverity, string> = {
   pass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
 };
 
+function getScoreBadgeClass(score: number): string {
+  if (score >= 90) return "text-emerald-600 dark:text-emerald-400";
+  if (score >= 75) return "text-blue-600 dark:text-blue-400";
+  if (score >= 50) return "text-amber-600 dark:text-amber-400";
+  return "text-red-600 dark:text-red-400";
+}
+
 export function AuditUrlForm() {
   const [url, setUrl] = useState("");
   const [targetKeyword, setTargetKeyword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<AuditData | null>(null);
+  const [result, setResult] = useState<AuditReportData | null>(null);
 
   function validateBasicUrl(rawUrl: string): string | null {
     const trimmed = rawUrl.trim();
@@ -77,7 +83,7 @@ export function AuditUrlForm() {
       });
 
       const payload = (await response.json()) as
-        | AuditPhase4ApiSuccess
+        | AuditApiSuccess
         | AuditApiError;
 
       if (!response.ok || !payload.success) {
@@ -126,7 +132,7 @@ export function AuditUrlForm() {
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Analyzing...
+                    Auditing...
                   </>
                 ) : (
                   <>
@@ -175,11 +181,24 @@ export function AuditUrlForm() {
 
           {result && (
             <div className="space-y-4 rounded-md border bg-muted/30 p-4 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-medium">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  <span>Analyzer Engine Complete (Phase 4)</span>
+              <div className="flex flex-col gap-3 rounded-md border bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Heuristic Audit Score
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span
+                      className={`text-3xl font-bold ${getScoreBadgeClass(
+                        result.score.overallScore
+                      )}`}
+                    >
+                      {result.score.overallScore}
+                    </span>
+                    <span className="text-sm text-muted-foreground">/ 100</span>
+                    <Badge variant="secondary">{result.score.grade}</Badge>
+                  </div>
                 </div>
+
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant="outline" className={SEVERITY_BADGE_STYLES.critical}>
                     Critical: {result.analysis.countsBySeverity.critical}
@@ -196,23 +215,51 @@ export function AuditUrlForm() {
                 </div>
               </div>
 
-              <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {result.score.categories.map((cat) => (
+                  <div
+                    key={cat.category}
+                    className="rounded-md border bg-background p-2.5 text-center"
+                  >
+                    <p className="text-[11px] text-muted-foreground">
+                      {cat.label}
+                    </p>
+                    <p
+                      className={`mt-1 text-lg font-bold ${getScoreBadgeClass(
+                        cat.score
+                      )}`}
+                    >
+                      {cat.score}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Weight {Math.round(cat.weight * 100)}%
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{result.score.disclaimer}</span>
+              </p>
+
+              <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
                 {result.analysis.findings.map((finding) => (
                   <div
                     key={finding.id}
-                    className="rounded-md border bg-background p-3 text-xs space-y-1"
+                    className="space-y-1 rounded-md border bg-background p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">
                         {finding.title}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <Badge variant="secondary" className="uppercase text-[10px]">
+                        <Badge variant="secondary" className="text-[10px] uppercase">
                           {finding.category.replace("_", " ")}
                         </Badge>
                         <Badge
                           variant="outline"
-                          className={`uppercase text-[10px] ${SEVERITY_BADGE_STYLES[finding.severity]}`}
+                          className={`text-[10px] uppercase ${SEVERITY_BADGE_STYLES[finding.severity]}`}
                         >
                           {finding.severity}
                         </Badge>

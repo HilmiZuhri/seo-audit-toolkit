@@ -217,6 +217,41 @@ export interface AuditAnalysisResult {
   countsBySeverity: Record<FindingSeverity, number>;
 }
 
+export type ScoreGrade = "Excellent" | "Good" | "Needs Improvement" | "Poor";
+
+export interface CategoryScore {
+  category: AuditCategory;
+  label: string;
+  score: number;
+  weight: number;
+  counts: Record<FindingSeverity, number>;
+}
+
+export interface AuditScoreResult {
+  overallScore: number;
+  grade: ScoreGrade;
+  disclaimer: string;
+  categories: CategoryScore[];
+}
+
+export interface AuditReportData {
+  requestedUrl: string;
+  finalUrl: string;
+  targetKeyword: string;
+  statusCode: number;
+  redirectCount: number;
+  fetchDurationMs: number;
+  byteLength: number;
+  auditedAt: string;
+  score: AuditScoreResult;
+  analysis: AuditAnalysisResult;
+}
+
+export interface AuditApiSuccess {
+  success: true;
+  data: AuditReportData;
+}
+
 export interface AuditPhase4ApiSuccess {
   success: true;
   data: {
@@ -238,3 +273,4 @@ export interface AuditApiError {
     message: string;
   };
 }
+

@@ -3,7 +3,8 @@ import { auditRequestSchema } from "@/schemas/audit";
 import { fetchPage, FetchPageError } from "@/lib/fetch-page";
 import { parseHtml } from "@/lib/parser";
 import { runAuditAnalyzers } from "@/analyzers";
-import type { AuditApiError, AuditPhase4ApiSuccess } from "@/types/audit";
+import { calculateAuditScore, sortFindingsBySeverity } from "@/lib/scoring";
+import type { AuditApiError, AuditApiSuccess } from "@/types/audit";
 
 function mapFetchErrorToHttpStatus(error: FetchPageError): number {
   switch (error.code) {
@@ -56,8 +57,10 @@ export async function POST(request: Request) {
     const fetched = await fetchPage(url);
     const parsedPage = parseHtml(fetched.html, fetched.finalUrl);
     const analysis = runAuditAnalyzers(parsedPage, targetKeyword);
+    const sortedFindings = sortFindingsBySeverity(analysis.findings);
+    const score = calculateAuditScore(sortedFindings);
 
-    const successResponse: AuditPhase4ApiSuccess = {
+    const successResponse: AuditApiSuccess = {
       success: true,
       data: {
         requestedUrl: fetched.requestedUrl,
@@ -67,7 +70,12 @@ export async function POST(request: Request) {
         redirectCount: fetched.redirectCount,
         fetchDurationMs: fetched.fetchDurationMs,
         byteLength: fetched.byteLength,
-        analysis,
+        auditedAt: new Date().toISOString(),
+        score,
+        analysis: {
+          ...analysis,
+          findings: sortedFindings,
+        },
       },
     };
 
