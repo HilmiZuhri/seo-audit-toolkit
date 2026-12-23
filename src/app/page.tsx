@@ -6,7 +6,7 @@ import {
   ShieldCheck,
   BarChart3,
 } from "lucide-react";
-import { AuditUrlForm } from "@/components/forms/audit-url-form";
+import { AuditWorkspace } from "@/components/audit/audit-workspace";
 import {
   Card,
   CardDescription,
@@ -57,24 +57,24 @@ const AUDIT_CAPABILITIES = [
 export default function HomePage() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-12 md:py-16">
-      <section className="mx-auto max-w-3xl space-y-6 text-center">
-        <Badge variant="outline" className="px-3 py-1 text-xs">
-          Rule-Based On-Page &amp; Content SEO Analyzer
-        </Badge>
+      <section className="space-y-6">
+        <div className="mx-auto max-w-3xl space-y-4 text-center">
+          <Badge variant="outline" className="px-3 py-1 text-xs">
+            Rule-Based On-Page &amp; Content SEO Analyzer
+          </Badge>
 
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
-          Audit Webpage SEO Health with Transparent Evidence
-        </h1>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
+            Audit Webpage SEO Health with Transparent Evidence
+          </h1>
 
-        <p className="text-base text-muted-foreground sm:text-lg">
-          Enter any public URL to evaluate metadata, heading structure, content
-          metrics, images, links, and technical SEO—complete with actionable
-          recommendations.
-        </p>
-
-        <div className="pt-2 text-left">
-          <AuditUrlForm />
+          <p className="text-base text-muted-foreground sm:text-lg">
+            Enter any public URL to evaluate metadata, heading structure, content
+            metrics, images, links, and technical SEO—complete with actionable
+            recommendations.
+          </p>
         </div>
+
+        <AuditWorkspace />
       </section>
 
       <section className="mt-16 space-y-6">
