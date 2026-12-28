@@ -20,12 +20,12 @@ export function Navbar() {
           <Link href="/" className="transition-colors hover:text-foreground">
             Audit
           </Link>
-          <span
-            className="cursor-not-allowed opacity-50"
-            title="Coming in Phase 7 (Database Persistence)"
+          <Link
+            href="/history"
+            className="transition-colors hover:text-foreground"
           >
             History
-          </span>
+          </Link>
         </nav>
       </div>
     </header>

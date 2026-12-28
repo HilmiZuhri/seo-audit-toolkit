@@ -235,6 +235,7 @@ export interface AuditScoreResult {
 }
 
 export interface AuditReportData {
+  id?: string;
   requestedUrl: string;
   finalUrl: string;
   targetKeyword: string;
@@ -245,6 +246,19 @@ export interface AuditReportData {
   auditedAt: string;
   score: AuditScoreResult;
   analysis: AuditAnalysisResult;
+}
+
+export interface AuditHistoryItem {
+  id: string;
+  finalUrl: string;
+  targetKeyword: string;
+  overallScore: number;
+  grade: ScoreGrade;
+  criticalCount: number;
+  warningCount: number;
+  noticeCount: number;
+  passCount: number;
+  createdAt: string;
 }
 
 export interface AuditApiSuccess {

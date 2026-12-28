@@ -4,7 +4,12 @@ import { fetchPage, FetchPageError } from "@/lib/fetch-page";
 import { parseHtml } from "@/lib/parser";
 import { runAuditAnalyzers } from "@/analyzers";
 import { calculateAuditScore, sortFindingsBySeverity } from "@/lib/scoring";
-import type { AuditApiError, AuditApiSuccess } from "@/types/audit";
+import { saveAuditReport } from "@/lib/audit-repository";
+import type {
+  AuditApiError,
+  AuditApiSuccess,
+  AuditReportData,
+} from "@/types/audit";
 
 function mapFetchErrorToHttpStatus(error: FetchPageError): number {
   switch (error.code) {
@@ -60,23 +65,27 @@ export async function POST(request: Request) {
     const sortedFindings = sortFindingsBySeverity(analysis.findings);
     const score = calculateAuditScore(sortedFindings);
 
+    const report: AuditReportData = {
+      requestedUrl: fetched.requestedUrl,
+      finalUrl: fetched.finalUrl,
+      targetKeyword,
+      statusCode: fetched.statusCode,
+      redirectCount: fetched.redirectCount,
+      fetchDurationMs: fetched.fetchDurationMs,
+      byteLength: fetched.byteLength,
+      auditedAt: new Date().toISOString(),
+      score,
+      analysis: {
+        ...analysis,
+        findings: sortedFindings,
+      },
+    };
+
+    const savedReport = await saveAuditReport(report);
+
     const successResponse: AuditApiSuccess = {
       success: true,
-      data: {
-        requestedUrl: fetched.requestedUrl,
-        finalUrl: fetched.finalUrl,
-        targetKeyword,
-        statusCode: fetched.statusCode,
-        redirectCount: fetched.redirectCount,
-        fetchDurationMs: fetched.fetchDurationMs,
-        byteLength: fetched.byteLength,
-        auditedAt: new Date().toISOString(),
-        score,
-        analysis: {
-          ...analysis,
-          findings: sortedFindings,
-        },
-      },
+      data: savedReport,
     };
 
     return NextResponse.json(successResponse, { status: 200 });
@@ -98,7 +107,7 @@ export async function POST(request: Request) {
       success: false,
       error: {
         code: "INTERNAL_ERROR",
-        message: "An unexpected server error occurred while auditing the page.",
+        message: "An unexpected server error occurred while saving the audit.",
       },
     };
     return NextResponse.json(unexpectedError, { status: 500 });

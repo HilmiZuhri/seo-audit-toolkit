@@ -1,4 +1,11 @@
-import { ExternalLink, Clock, FileCode2, ArrowRightLeft } from "lucide-react";
+import Link from "next/link";
+import {
+  ExternalLink,
+  Clock,
+  FileCode2,
+  ArrowRightLeft,
+  BookmarkCheck,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScoreOverview } from "@/components/dashboard/score-overview";
 import { ChartsSection } from "@/components/dashboard/charts-section";
@@ -12,10 +19,7 @@ interface AuditDashboardProps {
 
 export function AuditDashboard({ report }: AuditDashboardProps) {
   return (
-    <section
-      aria-label="SEO Audit Report"
-      className="space-y-6 pt-6"
-    >
+    <section aria-label="SEO Audit Report" className="space-y-6 pt-6">
       <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -24,9 +28,16 @@ export function AuditDashboard({ report }: AuditDashboardProps) {
             </h2>
             <Badge variant="outline">HTTP {report.statusCode}</Badge>
             {report.targetKeyword && (
-              <Badge variant="secondary">
-                Keyword: {report.targetKeyword}
-              </Badge>
+              <Badge variant="secondary">Keyword: {report.targetKeyword}</Badge>
+            )}
+            {report.id && (
+              <Link
+                href={`/audit/${report.id}`}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+              >
+                <BookmarkCheck className="h-3 w-3" />
+                Saved · Permalink
+              </Link>
             )}
           </div>
           <a

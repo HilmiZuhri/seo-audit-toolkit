@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AuditCategory {
+  on_page
+  content
+  technical
+  images
+  links
+}
+
+enum FindingSeverity {
+  critical
+  warning
+  notice
+  pass
+}
+
+model Audit {
+  id              String         @id @default(cuid())
+  requestedUrl    String
+  finalUrl        String
+  targetKeyword   String         @default("")
+  statusCode      Int
+  redirectCount   Int            @default(0)
+  fetchDurationMs Int
+  byteLength      Int
+  overallScore    Int
+  grade           String
+  criticalCount   Int            @default(0)
+  warningCount    Int            @default(0)
+  noticeCount     Int            @default(0)
+  passCount       Int            @default(0)
+  categoryScores  Json
+  facts           Json
+  createdAt       DateTime       @default(now())
+
+  findings        AuditFinding[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([finalUrl])
+}
+
+model AuditFinding {
+  id             String          @id @default(cuid())
+  auditId        String
+  ruleId         String
+  category       AuditCategory
+  type           String
+  severity       FindingSeverity
+  title          String
+  description    String
+  evidence       String
+  impact         String
+  recommendation String
+
+  audit          Audit           @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@index([auditId])
+  @@index([severity])
+  @@index([category])
+}
