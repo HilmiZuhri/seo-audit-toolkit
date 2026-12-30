@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SearchCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { UserMenu } from "@/components/auth/user-menu";
 
 export function Navbar() {
   return (
@@ -16,7 +17,7 @@ export function Navbar() {
           </Badge>
         </Link>
 
-        <nav className="flex items-center gap-6 text-sm text-muted-foreground">
+        <nav className="flex items-center gap-4 text-sm text-muted-foreground sm:gap-6">
           <Link href="/" className="transition-colors hover:text-foreground">
             Audit
           </Link>
@@ -26,6 +27,7 @@ export function Navbar() {
           >
             History
           </Link>
+          <UserMenu />
         </nav>
       </div>
     </header>

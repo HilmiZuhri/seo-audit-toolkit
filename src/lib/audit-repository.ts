@@ -11,10 +11,12 @@ import type {
 } from "@/types/audit";
 
 export async function saveAuditReport(
-  report: AuditReportData
+  report: AuditReportData,
+  userId: string
 ): Promise<AuditReportData> {
   const created = await prisma.audit.create({
     data: {
+      userId,
       requestedUrl: report.requestedUrl,
       finalUrl: report.finalUrl,
       targetKeyword: report.targetKeyword,
@@ -57,11 +59,12 @@ export async function saveAuditReport(
   };
 }
 
-export async function getAuditById(
-  id: string
+export async function getAuditByIdForUser(
+  id: string,
+  userId: string
 ): Promise<AuditReportData | null> {
-  const record = await prisma.audit.findUnique({
-    where: { id },
+  const record = await prisma.audit.findFirst({
+    where: { id, userId },
     include: { findings: true },
   });
 
@@ -110,10 +113,12 @@ export async function getAuditById(
   };
 }
 
-export async function listRecentAudits(
+export async function listAuditsByUser(
+  userId: string,
   limit = 50
 ): Promise<AuditHistoryItem[]> {
   const rows = await prisma.audit.findMany({
+    where: { userId },
     orderBy: { createdAt: "desc" },
     take: limit,
     select: {
@@ -144,17 +149,13 @@ export async function listRecentAudits(
   }));
 }
 
-export async function deleteAuditById(id: string): Promise<boolean> {
-  try {
-    await prisma.audit.delete({ where: { id } });
-    return true;
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2025"
-    ) {
-      return false;
-    }
-    throw error;
-  }
+export async function deleteAuditByIdForUser(
+  id: string,
+  userId: string
+): Promise<boolean> {
+  // deleteMany enforces both id and userId atomically in a single SQL query
+  const result = await prisma.audit.deleteMany({
+    where: { id, userId },
+  });
+  return result.count > 0;
 }

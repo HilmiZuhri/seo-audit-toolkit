@@ -30,13 +30,20 @@ export function AuditDashboard({ report }: AuditDashboardProps) {
             {report.targetKeyword && (
               <Badge variant="secondary">Keyword: {report.targetKeyword}</Badge>
             )}
-            {report.id && (
+            {report.id ? (
               <Link
                 href={`/audit/${report.id}`}
                 className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
               >
                 <BookmarkCheck className="h-3 w-3" />
                 Saved · Permalink
+              </Link>
+            ) : (
+              <Link
+                href="/sign-in"
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              >
+                Guest Audit · Sign in to save
               </Link>
             )}
           </div>

@@ -1,14 +1,28 @@
 import { NextResponse } from "next/server";
-import { deleteAuditById, getAuditById } from "@/lib/audit-repository";
+import {
+  deleteAuditByIdForUser,
+  getAuditByIdForUser,
+} from "@/lib/audit-repository";
+import { getServerSession } from "@/lib/session";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 export async function GET(_request: Request, context: RouteContext) {
-  const { id } = await context.params;
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Authentication required." },
+      },
+      { status: 401 }
+    );
+  }
 
-  const audit = await getAuditById(id);
+  const { id } = await context.params;
+  const audit = await getAuditByIdForUser(id, session.user.id);
   if (!audit) {
     return NextResponse.json(
       {
@@ -23,9 +37,19 @@ export async function GET(_request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
-  const { id } = await context.params;
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Authentication required." },
+      },
+      { status: 401 }
+    );
+  }
 
-  const deleted = await deleteAuditById(id);
+  const { id } = await context.params;
+  const deleted = await deleteAuditByIdForUser(id, session.user.id);
   if (!deleted) {
     return NextResponse.json(
       {

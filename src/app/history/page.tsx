@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowUpRight, History, Plus } from "lucide-react";
-import { listRecentAudits } from "@/lib/audit-repository";
+import { listAuditsByUser } from "@/lib/audit-repository";
+import { getServerSession } from "@/lib/session";
 import { DeleteAuditButton } from "@/components/history/delete-audit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +31,12 @@ function formatDate(isoString: string): string {
 }
 
 export default async function HistoryPage() {
-  const audits = await listRecentAudits(50);
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    redirect("/sign-in?callbackUrl=/history");
+  }
+
+  const audits = await listAuditsByUser(session.user.id, 50);
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-10 space-y-6">
@@ -40,7 +47,7 @@ export default async function HistoryPage() {
             <h1 className="text-2xl font-bold tracking-tight">Audit History</h1>
           </div>
           <p className="text-sm text-muted-foreground">
-            Recent SEO audits stored in PostgreSQL (Neon).
+            Saved audits for {session.user.email}.
           </p>
         </div>
 
@@ -57,7 +64,7 @@ export default async function HistoryPage() {
           <CardHeader className="text-center">
             <CardTitle className="text-base">No saved audits yet</CardTitle>
             <CardDescription>
-              Run your first webpage audit to save its heuristic score and
+              Run your first webpage audit while signed in to save its score and
               findings here.
             </CardDescription>
           </CardHeader>

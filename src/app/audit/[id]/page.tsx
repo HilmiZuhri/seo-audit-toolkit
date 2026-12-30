@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { getAuditById } from "@/lib/audit-repository";
+import { getAuditByIdForUser } from "@/lib/audit-repository";
+import { getServerSession } from "@/lib/session";
 import { AuditDashboard } from "@/components/dashboard/audit-dashboard";
 import { Button } from "@/components/ui/button";
 
@@ -15,8 +16,12 @@ export default async function AuditDetailPage({
   params,
 }: AuditDetailPageProps) {
   const { id } = await params;
-  const report = await getAuditById(id);
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    redirect(`/sign-in?callbackUrl=${encodeURIComponent(`/audit/${id}`)}`);
+  }
 
+  const report = await getAuditByIdForUser(id, session.user.id);
   if (!report) {
     notFound();
   }

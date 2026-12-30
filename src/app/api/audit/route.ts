@@ -5,6 +5,7 @@ import { parseHtml } from "@/lib/parser";
 import { runAuditAnalyzers } from "@/analyzers";
 import { calculateAuditScore, sortFindingsBySeverity } from "@/lib/scoring";
 import { saveAuditReport } from "@/lib/audit-repository";
+import { getServerSession } from "@/lib/session";
 import type {
   AuditApiError,
   AuditApiSuccess,
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
   const { url, targetKeyword } = parsedInput.data;
 
   try {
+    const session = await getServerSession();
     const fetched = await fetchPage(url);
     const parsedPage = parseHtml(fetched.html, fetched.finalUrl);
     const analysis = runAuditAnalyzers(parsedPage, targetKeyword);
@@ -81,11 +83,14 @@ export async function POST(request: Request) {
       },
     };
 
-    const savedReport = await saveAuditReport(report);
+    // Option A: Save to database only when user is authenticated
+    const finalReport = session?.user?.id
+      ? await saveAuditReport(report, session.user.id)
+      : report;
 
     const successResponse: AuditApiSuccess = {
       success: true,
-      data: savedReport,
+      data: finalReport,
     };
 
     return NextResponse.json(successResponse, { status: 200 });
@@ -107,7 +112,7 @@ export async function POST(request: Request) {
       success: false,
       error: {
         code: "INTERNAL_ERROR",
-        message: "An unexpected server error occurred while saving the audit.",
+        message: "An unexpected server error occurred while auditing the page.",
       },
     };
     return NextResponse.json(unexpectedError, { status: 500 });
